@@ -1,1 +1,359 @@
-Ongoing
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steady-state simulation: selective recovery of metals from spent NMC622 batteries</title>
+<meta name="description" content="A steady-state DWSIM flowsheet that recovers cobalt, manganese, nickel and lithium from spent NMC622 lithium-ion battery material, with water and sodium sulfate recovery.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231f6f9f'/%3E%3Ctext x='32' y='42' font-size='30' text-anchor='middle' font-family='Georgia,serif' fill='white'%3ELi%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --paper: #f6f8fa;
+    --panel: #ffffff;
+    --ink: #12263a;
+    --muted: #46596c;
+    --rule: #cdd8e2;
+    --accent: #1f6f9f;
+    --heat: #a8481a;
+    --serif: Charter, "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #0f1b27;
+      --panel: #152433;
+      --ink: #e6eef5;
+      --muted: #a3b5c6;
+      --rule: #2b3e50;
+      --accent: #6db7e3;
+      --heat: #f0a06f;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 1.0625rem;
+    line-height: 1.6;
+  }
+  a { color: var(--accent); text-underline-offset: 3px; }
+  a:focus-visible, summary:focus-visible, .scroll:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+  }
+  .wrap { width: min(1080px, 100% - 2.5rem); margin-inline: auto; }
+  .narrow { max-width: 68ch; }
+
+  header.site {
+    border-bottom: 1px solid var(--rule);
+  }
+  header.site .wrap {
+    display: flex; flex-wrap: wrap; gap: .5rem 2rem;
+    align-items: baseline; justify-content: space-between;
+    padding-block: 1rem;
+  }
+  header.site .name { font-family: var(--serif); font-weight: 700; font-size: 1.1rem; }
+  header.site nav { display: flex; gap: 1.5rem; flex-wrap: wrap; font-size: .95rem; }
+  header.site nav a { text-decoration: none; color: var(--muted); }
+  header.site nav a[aria-current="page"] { color: var(--ink); font-weight: 600; border-bottom: 2px solid var(--accent); }
+
+  .hero { padding-block: clamp(2.5rem, 7vw, 5rem) 2rem; }
+  .hero h1 {
+    font-family: var(--serif);
+    font-size: clamp(2rem, 5.2vw, 3.6rem);
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    margin: 0 0 1.25rem;
+    max-width: 20ch;
+  }
+  .hero p.lead { font-size: 1.2rem; color: var(--muted); margin: 0 0 1.5rem; }
+  .facts { display: flex; flex-wrap: wrap; gap: .75rem 2.5rem; margin: 2rem 0 0; padding: 0; list-style: none; }
+  .facts li { border-left: 3px solid var(--accent); padding-left: .75rem; }
+  .facts b { display: block; font-family: var(--serif); font-size: 1.5rem; line-height: 1.2; }
+  .facts span { color: var(--muted); font-size: .92rem; }
+
+  /* Drawing sheet */
+  figure.sheet { margin: 1rem 0 0; border: 1px solid var(--ink); background: #add8e6; }
+  .scroll { overflow-x: auto; }
+  .scroll img { display: block; width: 100%; min-width: 1100px; height: auto; }
+  .titleblock {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    border-top: 1px solid var(--ink); background: var(--panel); font-size: .9rem;
+  }
+  .titleblock div { padding: .6rem .85rem; border-right: 1px solid var(--rule); }
+  .titleblock div:last-child { border-right: 0; }
+  .titleblock dt { color: var(--muted); font-size: .8rem; }
+  .titleblock dd { margin: 0; font-weight: 600; }
+  figcaption.note { color: var(--muted); font-size: .92rem; margin-top: .6rem; }
+
+  section { padding-block: 2.75rem; border-top: 1px solid var(--rule); }
+  section:first-of-type { border-top: 0; }
+  h2 { font-family: var(--serif); font-size: clamp(1.5rem, 3vw, 2rem); line-height: 1.2; margin: 0 0 1rem; }
+  h3 { font-family: var(--serif); font-size: 1.3rem; line-height: 1.25; margin: 0 0 .5rem; }
+  p { margin: 0 0 1rem; }
+
+  /* Process route: a real sequence, so numbered */
+  ol.route { list-style: none; margin: 2rem 0 0; padding: 0; counter-reset: stage; }
+  ol.route > li {
+    counter-increment: stage;
+    display: grid; grid-template-columns: 3.5rem 1fr; gap: 0 1rem;
+    padding-bottom: 2.25rem; position: relative;
+  }
+  ol.route > li::before {
+    content: counter(stage);
+    font-family: var(--serif); font-size: 2.6rem; line-height: 1; color: var(--accent);
+    grid-row: 1 / span 3;
+  }
+  ol.route > li:not(:last-child)::after {
+    content: ""; position: absolute; left: 1rem; top: 3.2rem; bottom: .6rem;
+    width: 1px; background: var(--rule);
+  }
+  ol.route .units { color: var(--muted); font-size: .92rem; margin-bottom: .75rem; }
+  dl.spec {
+    display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1.25rem;
+    margin: .75rem 0 0; padding-top: .75rem; border-top: 1px solid var(--rule); max-width: 68ch;
+  }
+  dl.spec dt { color: var(--muted); }
+  dl.spec dd { margin: 0; }
+  .reaction { font-family: var(--serif); font-size: 1.02rem; background: var(--panel); border: 1px solid var(--rule); padding: .6rem .85rem; margin: .5rem 0 0; max-width: 68ch; overflow-x: auto; }
+
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0 .5rem; font-size: .98rem; }
+  caption { text-align: left; color: var(--muted); font-size: .92rem; padding-bottom: .5rem; }
+  th, td { text-align: left; padding: .6rem .75rem .6rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-weight: 600; border-bottom: 2px solid var(--ink); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; padding-right: 1.25rem; }
+  .table-scroll { overflow-x: auto; }
+  .heat { color: var(--heat); font-weight: 600; }
+
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 2rem 3rem; }
+  ul.plain { padding-left: 1.2rem; margin: 0 0 1rem; }
+  ul.plain li { margin-bottom: .5rem; }
+
+  .next { background: var(--panel); border: 1px solid var(--rule); padding: 1.25rem 1.5rem; max-width: 68ch; }
+  footer { border-top: 1px solid var(--rule); padding-block: 2rem 3rem; color: var(--muted); font-size: .95rem; }
+
+  @media (max-width: 560px) {
+    ol.route > li { grid-template-columns: 2.4rem 1fr; }
+    ol.route > li::before { font-size: 2rem; }
+    ol.route > li:not(:last-child)::after { left: .7rem; top: 2.5rem; }
+    dl.spec { grid-template-columns: 1fr; gap: 0; }
+    dl.spec dt { margin-top: .5rem; }
+  }
+</style>
+</head>
+<body>
+
+<header class="site">
+  <div class="wrap">
+    <span class="name">Spent-battery metal recovery</span>
+    <nav aria-label="Project sections">
+      <a href="#" aria-current="page">Steady state</a>
+      <a href="#dynamic">Dynamic simulation and control</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+
+    <div class="hero">
+      <h1>Steady-state simulation of selective metal recovery from spent NMC622 batteries</h1>
+      <p class="lead narrow">A DWSIM flowsheet that dissolves crushed NMC622 battery material in sulfuric acid, then separates impurities, cobalt, manganese, nickel and lithium one group at a time by changing temperature and pH, and finishes by recovering sodium sulfate and process water.</p>
+      <ul class="facts">
+        <li><b>5 stages</b><span>from leaching to water recovery</span></li>
+        <li><b>4 metals</b><span>Co, Mn, Ni and Li recovered as solids</span></li>
+        <li><b>27.5 kg/s</b><span>NMC622 feed (about 99 t/h)</span></li>
+        <li><b>103.5 kg/s</b><span>mass in and out, balance closed</span></li>
+      </ul>
+    </div>
+
+    <section aria-labelledby="pfd">
+      <h2 id="pfd">The flowsheet</h2>
+      <figure class="sheet">
+        <div class="scroll" tabindex="0" role="region" aria-label="Process flow diagram, scrollable">
+          <img src="images/steady-state-flowsheet.png" alt="Process flow diagram of the DWSIM model, running from the sulfuric acid and NMC622 feeds on the left, through five conversion reactors and four filters, to the sodium sulfate, lithium carbonate and water outlets on the right.">
+        </div>
+        <dl class="titleblock">
+          <div><dt>Drawing</dt><dd>Process flow diagram, steady state</dd></div>
+          <div><dt>Basis</dt><dd>27.5 kg/s NMC622 feed</dd></div>
+          <div><dt>Software</dt><dd>DWSIM, free version</dd></div>
+          <div><dt>Models</dt><dd>Conversion reactors, NRTL</dd></div>
+        </dl>
+      </figure>
+      <p class="note" style="color:var(--muted);font-size:.92rem;margin-top:.6rem">Scroll sideways on a small screen, or <a href="images/steady-state-flowsheet.png">open the full-size image</a>.</p>
+    </section>
+
+    <section aria-labelledby="route">
+      <h2 id="route">How the metals are separated</h2>
+      <p class="narrow">The route follows the order in which the metals can be separated cleanly. The impurities that harm recovery (graphite, aluminium, copper and iron) leave first. Cobalt, manganese and nickel leave next as hydroxides, and lithium last as carbonate.</p>
+
+      <ol class="route">
+        <li>
+          <h3>Leaching</h3>
+          <p class="units">Mixer, heater HT-1, reactor RCONV-1</p>
+          <div>
+            <p>The crushed and treated NMC622 is mixed with the sulfuric acid stream. The mixture is heated to 90&nbsp;°C and enters the reactor, where the oxide breaks down into dissolved metal ions and sulfate. The reaction releases oxygen and, in the model, heat. In a real plant, that heat could warm a working fluid or the incoming feed instead of relying only on the 9.6&nbsp;MW heater.</p>
+            <p class="reaction">LiNi<sub>0.6</sub>Mn<sub>0.2</sub>Co<sub>0.2</sub>O<sub>2</sub> + 1.5&nbsp;H<sub>2</sub>SO<sub>4</sub> → Li<sup>+</sup> + 0.6&nbsp;Ni<sup>2+</sup> + 0.2&nbsp;Mn<sup>2+</sup> + 0.2&nbsp;Co<sup>2+</sup> + 1.5&nbsp;SO<sub>4</sub><sup>2−</sup> + 1.5&nbsp;H<sub>2</sub>O + 0.25&nbsp;O<sub>2</sub></p>
+            <dl class="spec">
+              <dt>Temperature</dt><dd>90&nbsp;°C</dd>
+              <dt>Reagent</dt><dd>Sulfuric acid</dd>
+              <dt>Modelled extent</dt><dd>90% of the NMC622</dd>
+            </dl>
+          </div>
+        </li>
+        <li>
+          <h3>Impurity removal</h3>
+          <p class="units">Cooler CL-1, reactor RCONV-2, filter FLT-1</p>
+          <div>
+            <p>Graphite, aluminium, copper and iron lower the recovery of the valuable metals, so they are removed first. The liquor is cooled to 60&nbsp;°C and mixed with calcium hydroxide. Aluminium, copper and iron settle as hydroxides, the leftover acid is neutralised to gypsum, and the filter takes out these solids together with the graphite and any unreacted NMC622.</p>
+            <dl class="spec">
+              <dt>Temperature</dt><dd>60&nbsp;°C</dd>
+              <dt>Reagent</dt><dd>Calcium hydroxide</dd>
+              <dt>Design pH window</dt><dd>6 to 6.5</dd>
+              <dt>Modelled extent</dt><dd>95% each for Al, Cu and Fe</dd>
+            </dl>
+            <p style="margin-top:.75rem">The free version of DWSIM does not calculate pH in this model. The lime dose and the fixed conversions stand in for the pH window, and a dosing unit would hold it in a plant. The dynamic section controls pH directly.</p>
+          </div>
+        </li>
+        <li>
+          <h3>Cobalt, manganese and nickel hydroxides</h3>
+          <p class="units">Mixer MIX-3, reactor RCONV-3, filter FLT-2</p>
+          <div>
+            <p>Sodium hydroxide raises the pH of the clean filtrate, and cobalt, manganese and nickel precipitate as hydroxides. This step also releases heat, and part of it could be sent to the 60&nbsp;°C impurity step (RCONV-2).</p>
+            <dl class="spec">
+              <dt>Temperature</dt><dd>about 56&nbsp;°C, set by mixing</dd>
+              <dt>Reagent</dt><dd>Sodium hydroxide</dd>
+              <dt>Design pH window</dt><dd>8 to 9.5</dd>
+              <dt>Modelled extent</dt><dd>Co 91.5%, Mn 91.5%, Ni 74.7%</dd>
+            </dl>
+          </div>
+        </li>
+        <li>
+          <h3>Lithium carbonate</h3>
+          <p class="units">Mixer MIX-4, heater HT-2, reactor RCONV-4, filter FLT-3</p>
+          <div>
+            <p>Sodium carbonate is added to the filtrate, which is heated to 90&nbsp;°C. Lithium carbonate dissolves less at higher temperature, so it comes out as a solid and is filtered off.</p>
+            <dl class="spec">
+              <dt>Temperature</dt><dd>90&nbsp;°C</dd>
+              <dt>Reagent</dt><dd>Sodium carbonate</dd>
+              <dt>Modelled extent</dt><dd>95% of the lithium</dd>
+            </dl>
+          </div>
+        </li>
+        <li>
+          <h3>Sodium sulfate and water recovery</h3>
+          <p class="units">Reactor RCONV-5, filter FLT-4, heater HT-3, separator V-1, condenser CL-2</p>
+          <div>
+            <p>The remaining filtrate holds a lot of sodium sulfate, formed by the sodium reagents and the sulfate from the acid. It is crystallised at about 105&nbsp;°C and filtered. The leftover liquor is heated to 110&nbsp;°C and flashed to evaporate water. The vapour is condensed, giving water that can go back into the process, and a concentrated brine remains.</p>
+            <dl class="spec">
+              <dt>Temperature</dt><dd>105&nbsp;°C crystalliser, 110&nbsp;°C flash</dd>
+              <dt>Modelled extent</dt><dd>59.7% of the sulfate to solid Na<sub>2</sub>SO<sub>4</sub></dd>
+              <dt>Outputs</dt><dd>28.8 kg/s Na<sub>2</sub>SO<sub>4</sub>, 8.3 kg/s water, 30.1 kg/s residual brine</dd>
+            </dl>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <section aria-labelledby="results">
+      <h2 id="results">What the model gives</h2>
+      <div class="two">
+        <div>
+          <div class="table-scroll">
+          <table>
+            <caption>Share of each metal in the feed that ends up in its final solid product</caption>
+            <thead><tr><th>Metal</th><th>Final product</th><th class="num">Recovered</th></tr></thead>
+            <tbody>
+              <tr><td>Lithium</td><td>Li<sub>2</sub>CO<sub>3</sub></td><td class="num">83%</td></tr>
+              <tr><td>Cobalt</td><td>Co(OH)<sub>2</sub></td><td class="num">80%</td></tr>
+              <tr><td>Manganese</td><td>Mn(OH)<sub>2</sub></td><td class="num">80%</td></tr>
+              <tr><td>Nickel</td><td>Ni(OH)<sub>2</sub></td><td class="num">70%</td></tr>
+            </tbody>
+          </table>
+          </div>
+          <p class="narrow" style="color:var(--muted);font-size:.95rem">Calculated from the stream table of the 27 December 2026 model run. The leaching step is set to 90%, so the later steps each lose a further share. The nickel step has the lowest extent (78%).</p>
+        </div>
+        <div>
+          <div class="table-scroll">
+          <table>
+            <caption>Main product and waste streams</caption>
+            <thead><tr><th>Stream</th><th class="num">kg/s</th></tr></thead>
+            <tbody>
+              <tr><td>Co, Mn and Ni hydroxide cake (about 10% moisture)</td><td class="num">20.0</td></tr>
+              <tr><td>Lithium carbonate cake (about 90% Li<sub>2</sub>CO<sub>3</sub>)</td><td class="num">9.0</td></tr>
+              <tr><td>Sodium sulfate</td><td class="num">28.8</td></tr>
+              <tr><td>Recovered water</td><td class="num">8.3</td></tr>
+              <tr><td>Fe, Al and Cu cake, with graphite and unreacted NMC622</td><td class="num">5.0</td></tr>
+              <tr><td>Residual brine</td><td class="num">30.1</td></tr>
+              <tr><td>Oxygen</td><td class="num">2.2</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="energy">
+      <h2 id="energy">Heating and cooling duties</h2>
+      <div class="table-scroll">
+      <table>
+        <caption>Duties of the heaters and coolers in the steady-state model</caption>
+        <thead><tr><th>Unit</th><th>Purpose</th><th class="num">Duty (MW)</th></tr></thead>
+        <tbody>
+          <tr><td>HT-1</td><td>Heat the acid and NMC622 mixture to 90&nbsp;°C</td><td class="num heat">+9.6</td></tr>
+          <tr><td>HT-2</td><td>Heat the lithium liquor to 90&nbsp;°C</td><td class="num heat">+11.8</td></tr>
+          <tr><td>HT-3</td><td>Heat the residual liquor to 110&nbsp;°C for evaporation</td><td class="num heat">+11.9</td></tr>
+          <tr><td>CL-1</td><td>Cool the leach liquor to 60&nbsp;°C</td><td class="num">−10.6</td></tr>
+          <tr><td>CL-2</td><td>Condense the water vapour</td><td class="num">−22.0</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="narrow">Heating adds up to about 33.3 MW and cooling to about 32.6 MW, so the plant heats and cools by nearly the same amount. That points to heat integration as the next improvement. For example, the 13.4 MW removed in CL-1 could supply a large part of the 11.7 MW needed in HT-2, and the heat of the hydroxide step could warm the 60&nbsp;°C impurity step. These ideas are not implemented yet.</p>
+    </section>
+
+    <section aria-labelledby="basis">
+      <h2 id="basis">Model basis and limits</h2>
+      <div class="two">
+        <div>
+          <h3>Basis</h3>
+          <ul class="plain">
+            <li>Tool: DWSIM, free version, SI units, NRTL as the property package.</li>
+            <li>Five conversion reactors, four filters, three heaters, two coolers and one gas-liquid separator.</li>
+            <li>Compounds not in the DWSIM database (NMC622, the hydroxides and several ions) were created as user-defined compounds.</li>
+            <li>Reaction conversions are fixed values, taken from the literature and the process design, not calculated from equilibrium.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Limits and next steps</h3>
+          <ul class="plain">
+            <li>Some cobalt, manganese, nickel and lithium are usually lost with the iron, aluminium and copper cake, in the order of 2 to 5% in the literature. The steady-state model does not include this loss. The dynamic model estimates it as a function of pH.</li>
+            <li>The residual brine still contains traces of nickel and lithium, all solid mixed salt, used as industrial landfills.</li>
+            <li>The pH values are design targets and are not solved in DWSIM because it is a free version; the premium version contains a monitored dosing unit ops.</li>
+            <li>Some of the properties of the user-defined compounds are estimates, so duties should be read as indicative.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="dynamic" aria-labelledby="dyn">
+      <h2 id="dyn">Next: dynamic simulation and control</h2>
+      <div class="next">
+        <p>The second part of the project turns this steady-state design into a dynamic model in DWSIMS, with PID control, sensitivity analysis, and ZLD water and salt closure.</p>
+        <p style="margin:0">Status: in progress.</p>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    Built from a DWSIM simulation report dated 27 December 2026. Figures are model results for a design study.
+  </div>
+</footer>
+
+</body>
+</html>

@@ -4,7 +4,7 @@ This project models a hydrometallurgical recycling line for NMC black mass. It c
 
 <h3> To contain: </h3>
 <li> Model equation for Leach tank, and purification tank </li>
-<li> Dynamic Model Simulation in DWSIM</li>
+<li> Steady state and Dynamic Model Simulation in DWSIM</li>
 <li> PID and NMPC control simulation that regulates the temperature, pH, and level</li>
 <li> Sensitivity analysis</li>
 <li> LCA analysis</li>
